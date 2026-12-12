@@ -49,9 +49,26 @@ ALTER TABLE `submission_sections`
   ADD COLUMN `preceptor_review_status` enum('draft','submitted','revision','approved') NOT NULL DEFAULT 'draft' AFTER `dosen_review_status`;
 
 -- Backfill section-level review fields from legacy status.
-UPDATE submission_sections
+UPDATE submission_sections ss
+LEFT JOIN submissions s ON s.id = ss.submission_id
+LEFT JOIN tbl_user reviewer ON reviewer.id_user = COALESCE(s.reviewed_by, s.dosen_reviewed_by, s.preceptor_reviewed_by)
 SET
-  dosen_review_status = status,
-  preceptor_review_status = status
-WHERE dosen_review_status = 'draft'
-  AND preceptor_review_status = 'draft';
+  ss.dosen_review_status = CASE
+    WHEN reviewer.level = 'Preceptor' THEN IF(ss.status = 'draft', 'draft', 'submitted')
+    ELSE ss.status
+  END,
+  ss.preceptor_review_status = CASE
+    WHEN reviewer.level = 'Preceptor' THEN ss.status
+    ELSE IF(ss.status = 'draft', 'draft', 'submitted')
+  END
+WHERE ss.dosen_review_status = 'draft'
+  AND ss.preceptor_review_status = 'draft';
+
+-- Recalculate the aggregate section status after separating reviewer states.
+UPDATE submission_sections
+SET status = CASE
+  WHEN dosen_review_status = 'revision' OR preceptor_review_status = 'revision' THEN 'revision'
+  WHEN dosen_review_status = 'approved' AND preceptor_review_status = 'approved' THEN 'approved'
+  WHEN dosen_review_status IN ('submitted', 'approved') OR preceptor_review_status IN ('submitted', 'approved') THEN 'submitted'
+  ELSE 'draft'
+END;
