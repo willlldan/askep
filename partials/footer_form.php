@@ -117,10 +117,12 @@ function buildTabUrl($tab, $submission_id)
 <script src="assets/vendor/sweetalert2/package/dist/sweetalert2.all.min.js"></script>
 <script>
     function autoResizeTextarea(el) {
-        if (!el) return;
+        if (!el || !el.matches || !el.matches('textarea')) return;
         el.style.height = 'auto';
-        el.style.overflow = 'hidden';
-        el.style.height = el.scrollHeight + 'px';
+        el.style.overflowY = 'hidden';
+        var style = window.getComputedStyle(el);
+        var borderHeight = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+        el.style.height = (el.scrollHeight + borderHeight) + 'px';
     }
 
     function autoResizeAllTextareas(scope = document) {
@@ -155,6 +157,9 @@ function buildTabUrl($tab, $submission_id)
 
     function initFooterTextareaResize() {
         autoResizeAllTextareas();
+        document.addEventListener('input', function(event) {
+            autoResizeTextarea(event.target);
+        });
         observeTextareaResizing();
     }
     
